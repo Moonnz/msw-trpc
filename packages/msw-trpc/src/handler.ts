@@ -9,6 +9,7 @@ import {
 } from '@trpc/server/unstable-core-do-not-import'
 
 import { TRPCMswConfig } from './types.js'
+import { setCookieFactory, setHeaderFactory, extractCookies } from './helpers.js'
 
 const getQueryInput = (req: Request, transformer: TRPCCombinedDataTransformer) => {
   const inputString = new URL(req.url).searchParams.get('input')
@@ -63,8 +64,20 @@ const createTrpcHandler = (
       return httpHandler(urlRegex, async (params) => {
         try {
           const input = await getInput(params.request, transformer)
-          const body = await handler!({ input }) // TS doesn't seem to understand that handler is defined here, despite the check above
-          return HttpResponse.json({ result: { data: transformer.output.serialize(body) } })
+          const responseHeaders = new Headers()
+
+          const ctx = {
+            input,
+            setCookie: setCookieFactory(responseHeaders),
+            setHeader: setHeaderFactory(responseHeaders),
+            cookies: extractCookies(params.request.headers),
+          }
+
+          const body = await handler!(ctx) // TS doesn't seem to understand that handler is defined here, despite the check above
+          return HttpResponse.json(
+            { result: { data: transformer.output.serialize(body) } },
+            { headers: responseHeaders }
+          )
         } catch (e) {
           if (!(e instanceof Error)) {
             throw e

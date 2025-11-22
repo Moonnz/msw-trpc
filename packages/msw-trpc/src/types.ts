@@ -8,6 +8,7 @@ import type {
 } from '@trpc/server'
 import type { RequestHandler } from 'msw'
 import { Link } from './links.js'
+import { extractCookies, setCookieFactory, setHeaderFactory } from './helpers.js'
 
 type PromiseOrValue<T> = T | Promise<T>
 
@@ -18,6 +19,13 @@ export interface TRPCMswConfig {
 
 export interface RouterRecord {
   [key: string]: AnyTRPCProcedure | RouterRecord
+}
+
+export interface Handler<T> {
+  input: T
+  setCookie: ReturnType<typeof setCookieFactory>
+  setHeader: ReturnType<typeof setHeaderFactory>
+  cookies: ReturnType<typeof extractCookies>
 }
 
 export type inferTransformedProcedureOutputOrVoid<TRouter extends AnyTRPCRouter, TProcedure extends AnyTRPCProcedure> =
@@ -35,9 +43,10 @@ export type ProcedureHandlerRecord<TRouter extends AnyTRPCRouter, TRecord extend
               [K in $Value['_def']['type']]: (
                 handler: ({
                   input,
-                }: {
-                  input: inferProcedureInput<$Value>
-                }) => PromiseOrValue<inferTransformedProcedureOutputOrVoid<TRouter, $Value>>
+                  setCookie,
+                  setHeader,
+                  cookies,
+                }: Handler<inferProcedureInput<$Value>>) => PromiseOrValue<inferTransformedProcedureOutputOrVoid<TRouter, $Value>>
               ) => RequestHandler
             }
           : never

@@ -60,6 +60,74 @@ trpcMsw.myQuery.query(() => {})
 trpcMsw.myMutation.mutation(() => {})
 ```
 
+## Handler Context
+
+Handlers receive a context object with the following properties:
+
+- `input`: The typed input for the procedure
+- `setCookie(name, value, options?)`: Set a cookie in the response
+- `setHeader(name, value)`: Set a custom header in the response
+- `cookies`: The cookies received on the request as an object `{ [name]: value }` (decoded)
+
+### Setting Cookies
+
+```typescript
+server.use(
+  trpcMsw.login.mutation((ctx) => {
+    // Set a cookie with options
+    ctx.setCookie('sessionId', 'abc123', {
+      httpOnly: true,
+      secure: true,
+      maxAge: 3600, // 1 hour
+      path: '/',
+      sameSite: 'Strict',
+    })
+
+    return { success: true, username: ctx.input.username }
+  })
+)
+```
+
+### Setting Headers
+
+```typescript
+server.use(
+  trpcMsw.getData.query((ctx) => {
+    // Set custom headers
+    ctx.setHeader('X-Request-Id', '12345')
+    ctx.setHeader('X-Custom-Header', 'value')
+
+    return { data: 'some data' }
+  })
+)
+```
+
+### Accessing received cookies
+
+```typescript
+server.use(
+  trpcMsw.profile.query((ctx) => {
+    // Read a cookie sent by the client
+    const sessionId = ctx.cookies['sessionId']
+
+    return { userId: sessionId ? 'user-from-session' : 'anon' }
+  })
+)
+```
+
+### Combining Both
+
+```typescript
+server.use(
+  trpcMsw.createUser.mutation((ctx) => {
+    ctx.setCookie('userId', 'user-123')
+    ctx.setHeader('X-User-Created', 'true')
+
+    return { id: '2', name: ctx.input }
+  })
+)
+```
+
 ## Config
 
 You need to pass a `httpLink` to the `createTRPCMsw` function like you would do with the tRPC client.
@@ -83,3 +151,20 @@ Peer dependencies:
 Please note:
 
 - Batch is not yet supported
+
+## Development
+
+### Using a local version with pnpm patch
+
+If you need to test local modifications in another project, see:
+- **[PNPM_PATCH_GUIDE.md](./PNPM_PATCH_GUIDE.md)** - Complete guide for using pnpm patch
+- **[TROUBLESHOOTING_PATCH.md](./TROUBLESHOOTING_PATCH.md)** - Solutions for common patch issues
+
+Quick start:
+```bash
+# Clean any existing patch in your project
+./clean-patch.sh ~/path/to/your/project
+
+# Create a new patch with your local changes
+./create-patch.sh ~/path/to/your/project
+```
